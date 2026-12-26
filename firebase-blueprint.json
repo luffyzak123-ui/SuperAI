@@ -1,0 +1,64 @@
+{
+  "entities": {
+    "Conversation": {
+      "title": "Conversation",
+      "description": "A user-owned chat thread synced to Cloud Firestore.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "title": { "type": "string", "description": "Thread title (1 to 120 chars)." },
+        "modelId": { "type": "string", "enum": ["auto", "fast", "thinking"], "description": "Selected model preset." },
+        "mode": { "type": "string", "enum": ["general", "study", "fiqh"], "description": "Conversation mode." },
+        "lastMessagePreview": { "type": "string", "description": "Snippet of the latest message (0 to 200 chars)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Last update server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "title", "modelId", "mode", "lastMessagePreview", "createdAt", "updatedAt"]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "A single message within a user conversation.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Denormalized owner Firebase Auth UID." },
+        "role": { "type": "string", "enum": ["user", "assistant"], "description": "Author role." },
+        "text": { "type": "string", "description": "Raw Markdown message text (0 to 50000 chars)." },
+        "attachmentCount": { "type": "integer", "description": "Number of photo attachments sent with this turn (0 to 10)." },
+        "hasPhotoFix": { "type": "boolean", "description": "Whether this message produced an AI photo repair card." },
+        "memoryHint": { "type": "string", "description": "Optional short memory summary saved during this turn." },
+        "feedback": { "type": "string", "enum": ["like", "dislike"], "description": "Optional assistant reply feedback." },
+        "modelLabel": { "type": "string", "description": "Optional model display label for assistant replies." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "role", "text", "attachmentCount", "hasPhotoFix", "createdAt"]
+    },
+    "Memory": {
+      "title": "Memory",
+      "description": "A selective durable fact remembered about the user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "category": { "type": "string", "enum": ["about", "study", "interests", "preferences", "chat_recap"], "description": "Memory category (chat_recap stores automatic summaries of past chats)." },
+        "factText": { "type": "string", "description": "Concise remembered fact or chat recap (1 to 400 chars)." },
+        "source": { "type": "string", "enum": ["auto", "manual"], "description": "Whether extracted automatically or added manually." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Last update server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "category", "factText", "source", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "Per-user private conversations."
+    },
+    "/users/{userId}/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/Message" },
+      "description": "Messages belonging to a user's conversation."
+    },
+    "/users/{userId}/memories/{memoryId}": {
+      "schema": { "$ref": "#/entities/Memory" },
+      "description": "Per-user selective personal memories."
+    }
+  }
+}

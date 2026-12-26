@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- Guest session and guest memories are stored in noBackupFilesDir and never backed up. -->
+    <exclude domain="file" path="superai_guest_session.json" />
+    <exclude domain="file" path="superai_guest_store.json" />
+    <exclude domain="root" path="no_backup/" />
+</full-backup-content>

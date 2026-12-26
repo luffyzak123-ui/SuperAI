@@ -1,0 +1,173 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidConversation(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.title is string &&
+             data.title.size() >= 1 &&
+             data.title.size() <= 120 &&
+             data.modelId in ['auto', 'fast', 'thinking'] &&
+             data.mode in ['general', 'study', 'fiqh'] &&
+             data.lastMessagePreview is string &&
+             data.lastMessagePreview.size() <= 200 &&
+             (!('isPinned' in data) || data.isPinned is bool) &&
+             (!('folder' in data) || data.folder in ['general', 'study', 'news', 'media', 'fiqh']) &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidMessage(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.role in ['user', 'assistant'] &&
+             data.text is string &&
+             data.text.size() <= 50000 &&
+             data.attachmentCount is int &&
+             data.attachmentCount >= 0 &&
+             data.attachmentCount <= 10 &&
+             data.hasPhotoFix is bool &&
+             (!('memoryHint' in data) || (data.memoryHint is string && data.memoryHint.size() <= 220)) &&
+             (!('feedback' in data) || data.feedback in ['like', 'dislike']) &&
+             (!('modelLabel' in data) || (data.modelLabel is string && data.modelLabel.size() <= 40)) &&
+             (!('isBookmarked' in data) || data.isBookmarked is bool) &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time;
+    }
+
+    function isValidMemory(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.category in ['about', 'study', 'interests', 'preferences', 'chat_recap'] &&
+             data.factText is string &&
+             data.factText.size() >= 1 &&
+             data.factText.size() <= 400 &&
+             data.source in ['auto', 'manual'] &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidFavorite(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.conversationId is string &&
+             data.conversationId.size() >= 1 &&
+             data.conversationId.size() <= 128 &&
+             data.conversationTitle is string &&
+             data.conversationTitle.size() <= 120 &&
+             data.role in ['user', 'assistant'] &&
+             data.text is string &&
+             data.text.size() >= 1 &&
+             data.text.size() <= 50000 &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time;
+    }
+
+    match /users/{userId}/conversations/{conversationId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(conversationId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(conversationId) &&
+                       incoming().keys().hasAll(['userId', 'title', 'modelId', 'mode', 'lastMessagePreview', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'title', 'modelId', 'mode', 'lastMessagePreview', 'isPinned', 'folder', 'createdAt', 'updatedAt']) &&
+                       isValidConversation(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(conversationId) &&
+                       isValidConversation(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'modelId', 'mode', 'lastMessagePreview', 'isPinned', 'folder', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(conversationId);
+
+      match /messages/{messageId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(conversationId) && isValidId(messageId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(conversationId) &&
+                         isValidId(messageId) &&
+                         incoming().keys().hasAll(['userId', 'role', 'text', 'attachmentCount', 'hasPhotoFix', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'role', 'text', 'attachmentCount', 'hasPhotoFix', 'memoryHint', 'feedback', 'modelLabel', 'isBookmarked', 'createdAt']) &&
+                         isValidMessage(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(conversationId) &&
+                         isValidId(messageId) &&
+                         isValidMessage(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().role == existing().role &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['text', 'hasPhotoFix', 'memoryHint', 'feedback', 'modelLabel', 'isBookmarked']);
+
+        allow delete: if isOwner(userId) && isValidId(conversationId) && isValidId(messageId);
+      }
+    }
+
+    match /users/{userId}/memories/{memoryId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(memoryId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(memoryId) &&
+                       incoming().keys().hasAll(['userId', 'category', 'factText', 'source', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'category', 'factText', 'source', 'createdAt', 'updatedAt']) &&
+                       isValidMemory(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(memoryId) &&
+                       isValidMemory(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().source == existing().source &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['category', 'factText', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(memoryId);
+    }
+
+    match /users/{userId}/favorites/{favoriteId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(favoriteId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(favoriteId) &&
+                       incoming().keys().hasAll(['userId', 'conversationId', 'conversationTitle', 'role', 'text', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'conversationId', 'conversationTitle', 'role', 'text', 'createdAt']) &&
+                       isValidFavorite(incoming(), userId);
+
+      allow delete: if isOwner(userId) && isValidId(favoriteId);
+    }
+  }
+}

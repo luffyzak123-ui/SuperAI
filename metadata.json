@@ -1,0 +1,6 @@
+{
+  "name": "SuperAI",
+  "description": "Free native Android AI chat companion with personal memory, hands-free voice chat, on-device photo repair, Lebanese curriculum study coaching, and Sayyed Ali Khamenei fiqh guidance.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
